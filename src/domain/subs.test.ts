@@ -174,6 +174,9 @@ describe('prévisions', () => {
     // Baskets 60 ce mois-ci ; les abonnements sont hors plafond ; le vélo de septembre est passé.
     expect(env.thisMonth).toBeCloseTo(60, 6);
     expect(env.months).toEqual([{ month: '2026-10', amount: 60 }]);
+    // Le vélo de septembre (200 €) reste dans le total tant qu'on n'a pas répondu « Tu l'as acheté ? ».
+    expect(env.passes).toBe(200);
+    expect(env.achats).toBe(260);
     expect(env.monthly).toBeCloseTo(12 + 5, 6);
     expect(envisaged(base(), 'b', '2026-10-11').items.map((x) => x.item.id)).toEqual(['lea', 'disney']);
   });

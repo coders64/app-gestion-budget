@@ -286,6 +286,9 @@ function EnvCard(props: {
                 </span>
               );
             })}
+          {env.passes > 0 && (
+            <span className="sm">dont {eur(env.passes)} prévus pour un mois déjà passé : dis plus haut si tu les as achetés</span>
+          )}
           {env.monthly > 0 && <span className="muted sm">Abonnements envisagés : +{eur(env.monthly)}/mois, hors plafond</span>}
         </div>
       )}
