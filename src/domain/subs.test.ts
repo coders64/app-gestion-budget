@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { balanceFor, balanceBOwesA, categoryRows, settlementFor } from './budget';
+import { balanceFor, balanceBOwesA, categoryRows, partialsSinceSettled, settlementFor } from './budget';
 import { catId, defaultRecords } from './defaults';
 import { autoExpenseId, deadline, dueAutoExpenses, dueDates, monthlyTotal, nextDue, occurrence, prevus } from './subs';
 import { envisaged, simImpact } from './forecast';
@@ -237,5 +237,18 @@ describe('alertes', () => {
     const list = plannedAlerts(s(), 'a', '2026-10-19', 1);
     expect(list.find((a) => a.subId === 'netflix')).toMatchObject({ day: '2026-10-17', deadline: '2026-10-20' });
     expect(plannedAlerts(s(), 'a', '2026-10-21', 1).find((a) => a.due === '2026-10-20')).toBeUndefined();
+  });
+});
+
+describe('remboursement partiel', () => {
+  it('réduit le solde et se cumule jusqu\'à « On est quittes »', () => {
+    const base = [...defaultRecords('Jess', 'Léa', 'd', 1), exp({ amount: 100, payer: 'a' })];
+    const r = (id: string, amount: number, at: number, partial = true): SettlementRec =>
+      ({ id, type: 'settlement', date: '2026-12-02', from: 'b', amount, ...(partial ? { partial } : {}), createdAt: at, updatedAt: at, by: 'x' });
+    const s1 = snapshotOf([...base, r('p1', 20, 10)]);
+    expect(balanceFor(s1, 'a')).toBe(30);
+    expect(partialsSinceSettled(s1).map((x) => x.id)).toEqual(['p1']);
+    const s2 = snapshotOf([...base, r('p1', 20, 10), r('full', 30, 20, false), r('p2', 5, 30)]);
+    expect(partialsSinceSettled(s2).map((x) => x.id)).toEqual(['p2']);
   });
 });

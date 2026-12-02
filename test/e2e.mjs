@@ -287,8 +287,14 @@ try {
   t = (await text(B.page)).toLowerCase();
   ok(t.includes('jess te doit') && t.includes('7,75'), 'B : Jess te doit 7,75');
   await shot(B.page, '12-commun-B-sombre');
+  await B.page.getByRole('button', { name: 'Remboursement partiel' }).click();
+  await B.page.fill('#p-amt', '5');
+  await B.page.getByRole('button', { name: 'Noter le remboursement' }).click();
+  t = (await text(B.page)).toLowerCase().replace(/[\u00a0\u202f]/g, ' ');
+  ok(t.includes('jess te doit') && t.includes('2,75') && t.includes('7,75 € au total, dont 5,00 € déjà remboursés') && t.includes('remboursement partiel'), 'B : remboursement partiel de 5 €, reste 2,75 €');
+  await shot(B.page, '12b-remboursement-partiel');
   await B.page.getByRole('button', { name: 'On est quittes' }).click();
-  ok(((await text(B.page)).toLowerCase()).includes("jess t'a remboursé 7,75"), 'B : confirmation du remboursement');
+  ok((await text(B.page)).toLowerCase().includes("jess t'a remboursé 2,75"), 'B : confirmation du remboursement du reste');
   await B.page.getByRole('button', { name: 'Oui, on est quittes' }).click();
   t = (await text(B.page)).toLowerCase();
   ok(t.includes('vous êtes quittes') && t.includes('remboursement'), 'B : quittes, remboursement noté');

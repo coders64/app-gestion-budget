@@ -94,6 +94,8 @@ export interface SettlementRec extends BaseRecord {
   /** La membre qui a remboursé l'autre. */
   from: MemberKey;
   amount: number;
+  /** Remboursement d'une partie seulement de ce qui était dû. */
+  partial?: boolean;
   createdAt: number;
 }
 

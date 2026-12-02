@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { balanceFor, communExpenses, findCategory, firstMonth, settlementFor, settlementsOfMonth, shareAmt } from '../domain/budget';
+import { balanceFor, partialsSinceSettled, communExpenses, findCategory, firstMonth, settlementFor, settlementsOfMonth, shareAmt } from '../domain/budget';
 import { dateShort, monthLabel, shiftMonth } from '../domain/dates';
-import { eur } from '../domain/money';
+import { eur, numToInput, parseAmount } from '../domain/money';
 import { FREQ, deadline, isActive } from '../domain/subs';
 import { other, type ExpenseRec, type MemberKey, type SettlementRec, type SubscriptionRec } from '../domain/types';
 import { newId } from '../data/ids';
@@ -22,7 +22,10 @@ export function Commun(props: {
   const me = store.config!.me;
   const herKey = other(me);
   const her = s.members[herKey].name;
-  const [sheet, setSheet] = useState<'settle' | SettlementRec | null>(null);
+  const [sheet, setSheet] = useState<'settle' | 'partial' | SettlementRec | null>(null);
+  const [partAmt, setPartAmt] = useState('');
+  const [partDate, setPartDate] = useState(props.today);
+  const [partErr, setPartErr] = useState('');
 
   const cur = props.today.slice(0, 7);
   const min = firstMonth(s, cur);
@@ -36,6 +39,27 @@ export function Commun(props: {
   const name = (m: MemberKey) => (m === me ? 'toi' : her);
 
   const who = owed > 0.004 ? `${her} te doit` : owed < -0.004 ? `Tu dois à ${her}` : 'Vous êtes quittes';
+
+  const partials = partialsSinceSettled(s);
+  const paid = settle ? partials.filter((r) => r.from === settle.from).reduce((t, r) => t + r.amount, 0) : 0;
+
+  function openPartial() {
+    setPartAmt(settle ? numToInput(settle.amount) : '');
+    setPartDate(props.today);
+    setPartErr('');
+    setSheet('partial');
+  }
+
+  function doPartial() {
+    if (!settle) return;
+    const a = parseAmount(partAmt);
+    if (a === null) return setPartErr('Entre un montant, par exemple 20.');
+    if (a > settle.amount + 0.004) return setPartErr(`C'est plus que ce qui est dû (${eur(settle.amount)}).`);
+    const full = Math.abs(a - settle.amount) < 0.005;
+    store.put<SettlementRec>({ id: newId('remb'), type: 'settlement', date: partDate || props.today, from: settle.from, amount: a, ...(full ? {} : { partial: true }), createdAt: Date.now() });
+    setSheet(null);
+    toast(full ? "C'est noté : vous êtes quittes" : `Remboursement de ${eur(a)} noté`);
+  }
 
   function doSettle() {
     if (!settle) return;
@@ -55,9 +79,21 @@ export function Commun(props: {
       <section className="card accent" aria-label="Solde">
         <span className="label">{who}</span>
         <span className="big-num">{eur(Math.abs(owed))}</span>
-        <span className="sm">Depuis votre dernier remboursement</span>
+        {settle && paid > 0.004 ? (
+          <>
+            <span className="sm">
+              {eur(settle.amount + paid)} au total, dont {eur(paid)} déjà remboursés
+            </span>
+            <span className="pay-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (paid / (settle.amount + paid)) * 100)}%` }} /></span>
+          </>
+        ) : (
+          <span className="sm">Depuis votre dernier remboursement</span>
+        )}
         {settle && (
-          <button className="btn block" type="button" onClick={() => setSheet('settle')}><IconCheck />On est quittes</button>
+          <div className="stack">
+            <button className="btn block" type="button" onClick={openPartial}>Remboursement partiel</button>
+            <button className="btn block" type="button" onClick={() => setSheet('settle')}><IconCheck />On est quittes</button>
+          </div>
         )}
       </section>
 
@@ -97,10 +133,10 @@ export function Commun(props: {
           {refunds.map((r) => (
             <button key={r.id} type="button" className="li" onClick={() => setSheet(r)}>
               <span className="li-main">
-                <span className="li-title">Remboursement</span>
+                <span className="li-title">{r.partial ? 'Remboursement partiel' : 'Remboursement'}</span>
                 <span className="li-sub">
                   {r.from === me ? `Toi → ${her}` : `${her} → toi`} · {dateShort(r.date, props.today)}
-                  <span className="badge plain">On est quittes</span>
+                  <span className="badge plain">{r.partial ? 'Partiel' : 'On est quittes'}</span>
                 </span>
               </span>
               <span className="li-amt">{eur(r.amount)}</span>
@@ -125,6 +161,24 @@ export function Commun(props: {
         </div>
       </section>
 
+      {sheet === 'partial' && settle && (
+        <Sheet
+          title="Remboursement partiel"
+          onClose={() => setSheet(null)}
+          actions={<button className="btn block primary" type="button" onClick={doPartial}><IconCheck />Noter le remboursement</button>}
+        >
+          <div className="field">
+            <label className="flabel" htmlFor="p-amt">{settle.from === me ? `Tu as remboursé combien à ${her} ?` : `${her} t'a remboursé combien ?`}</label>
+            <input id="p-amt" className="input" inputMode="decimal" autoComplete="off" value={partAmt} onChange={(e) => { setPartAmt(e.target.value); setPartErr(''); }} />
+            <span className="muted sm">Sur {eur(settle.amount)} encore dus.</span>
+          </div>
+          <div className="field">
+            <label className="flabel" htmlFor="p-date">Date</label>
+            <input id="p-date" className="input" type="date" value={partDate} onChange={(e) => setPartDate(e.target.value)} />
+          </div>
+          {partErr && <p className="form-error" role="alert">{partErr}</p>}
+        </Sheet>
+      )}
       {sheet === 'settle' && settle && (
         <Sheet
           title="On est quittes ?"
@@ -136,7 +190,7 @@ export function Commun(props: {
           </p>
         </Sheet>
       )}
-      {sheet && sheet !== 'settle' && (
+      {sheet && typeof sheet === 'object' && (
         <Sheet
           title="Supprimer ce remboursement ?"
           onClose={() => setSheet(null)}

@@ -137,6 +137,13 @@ export function settlementFor(s: Snapshot, member: MemberKey): { from: MemberKey
   return owed > 0 ? { from: other(member), amount: owed } : { from: member, amount: -owed };
 }
 
+/** Les remboursements partiels notés depuis le dernier « On est quittes ». */
+export function partialsSinceSettled(s: Snapshot): SettlementRec[] {
+  const sorted = [...s.settlements].sort((x, y) => x.createdAt - y.createdAt);
+  const lastFull = sorted.map((r) => !r.partial).lastIndexOf(true);
+  return sorted.slice(lastFull + 1);
+}
+
 export function settlementsOfMonth(s: Snapshot, month: string): SettlementRec[] {
   return s.settlements.filter((r) => monthKey(r.date) === month);
 }
