@@ -194,7 +194,11 @@ function EnvCard(props: {
     <section id="envisage" className="dash-card" aria-label="Ce que tu envisages">
       <div className="card-head">
         <h2>{ro ? "Ce qu'elle envisage" : 'Ce que tu envisages'}</h2>
-        <span className="muted sm">pas encore compté</span>
+        {env.achats > 0 ? (
+          <span className="env-sum"><span className="muted sm">Total, pas encore compté</span><b>{eur(env.achats)}</b></span>
+        ) : (
+          <span className="muted sm">pas encore compté</span>
+        )}
       </div>
       {env.items.map((x) => {
         if (x.kind === 'achat') {
