@@ -50,8 +50,8 @@ _Avoid_: à venir, en attente
 
 ### Prévisions
 
-**Envisagé**:
-Un abonnement ou un achat qu'une membre teste avant de le prendre. Il s'affiche en pointillés, à côté des vrais chiffres, jusqu'à ce qu'elle le prenne ou le supprime. Pour un envisagé commun, seule sa part compte.
+**Envie** (dans le code : envisagé) :
+Un abonnement ou un achat qu'une membre teste avant de le prendre. Elle est rangée dans l'onglet Envies, à part des vrais chiffres, jusqu'à ce qu'elle la prenne ou la retire. Pour une envie commune, seule sa part compte.
 _Avoid_: simulation, brouillon, projet, prévision
 
 ### Commun

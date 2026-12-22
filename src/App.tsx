@@ -11,6 +11,7 @@ import { useStore, type Store } from './data/store';
 import { Budget } from './screens/Budget';
 import { Calculator } from './screens/Calculator';
 import { Commun } from './screens/Commun';
+import { Envies } from './screens/Envies';
 import { ExpenseForm, type ExpenseKind } from './screens/ExpenseForm';
 import { Invite } from './screens/Invite';
 import { Settings } from './screens/Settings';
@@ -18,12 +19,13 @@ import { Setup } from './screens/Setup';
 import { SimForm } from './screens/SimForm';
 import { SubscriptionForm } from './screens/SubscriptionForm';
 import { Subscriptions } from './screens/Subscriptions';
-import { IconCal, IconCalc, IconChart, IconPeople, IconPlus } from './ui/icons';
-import { toast } from './ui/kit';
+import { IconBulb, IconCal, IconChart, IconPeople, IconPlus } from './ui/icons';
+import { Sheet, toast } from './ui/kit';
 
-type Tab = 'budget' | 'commun' | 'abos' | 'calc';
+type Tab = 'budget' | 'commun' | 'abos' | 'envies';
 type Sub =
-  | { name: 'expense'; existing?: ExpenseRec; amount?: string; kind?: ExpenseKind }
+  | { name: 'expense'; existing?: ExpenseRec; amount?: string; kind?: ExpenseKind; envie?: boolean }
+  | { name: 'calc' }
   | { name: 'subscription'; existing?: SubscriptionRec; kind?: ExpenseKind }
   | { name: 'sim'; existing?: SubscriptionRec }
   | { name: 'settings' }
@@ -33,7 +35,7 @@ const TABS: Array<[Tab, string, () => ReactElement]> = [
   ['budget', 'Budget', IconChart],
   ['commun', 'Commun', IconPeople],
   ['abos', 'Abonnements', IconCal],
-  ['calc', 'Calculatrice', IconCalc]
+  ['envies', 'Envies', IconBulb]
 ];
 
 const SYNC_EVERY_MS = 3 * 60 * 1000;
@@ -131,6 +133,7 @@ export function App() {
   const [today, setToday] = useState(todayISO());
   const [tab, setTab] = useState<Tab>('budget');
   const [sub, setSub] = useState<Sub | null>(null);
+  const [adding, setAdding] = useState(false);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [viewing, setViewing] = useState<MemberKey | null>(null);
   const configured = !!store.config;
@@ -140,13 +143,14 @@ export function App() {
   const apkUpdate = useApkUpdate();
 
   // Bouton retour d'Android : ferme l'écran ouvert, puis revient au Budget, puis quitte l'appli.
-  const nav = useRef({ sub, tab });
-  nav.current = { sub, tab };
+  const nav = useRef({ sub, tab, adding });
+  nav.current = { sub, tab, adding };
   useEffect(() => {
     if (!isNative()) return;
     const handle = NativeApp.addListener('backButton', () => {
-      const { sub: open, tab: current } = nav.current;
-      if (open) setSub(null);
+      const { sub: open, tab: current, adding: menu } = nav.current;
+      if (menu) setAdding(false);
+      else if (open) setSub(null);
       else if (current !== 'budget') setTab('budget');
       else void NativeApp.exitApp();
     });
@@ -182,19 +186,27 @@ export function App() {
             existing={sub.existing}
             initialAmount={sub.amount}
             initialKind={sub.kind}
+            envie={sub.envie}
             today={today}
-            onDone={(m, kind) => {
+            onDone={(saved) => {
+              const isNew = !sub.existing;
               setSub(null);
-              if (tab === 'calc') setTab(kind === 'commun' ? 'commun' : 'budget');
-              if (tab === 'budget' || tab === 'calc') setViewing(me);
-              if (m && m <= today.slice(0, 7)) setMonth(m);
+              if (!saved) return;
+              setViewing(me);
+              if (saved.envie) return setTab('envies');
+              // Une nouvelle dépense s'affiche là où elle vient d'être rangée.
+              if (isNew) setTab(saved.kind === 'commun' && tab !== 'budget' ? 'commun' : 'budget');
+              if (saved.month <= today.slice(0, 7) && tab !== 'envies') setMonth(saved.month);
             }}
           />
         )}
         {sub.name === 'subscription' && (
-          <SubscriptionForm existing={sub.existing} initialKind={sub.kind} today={today} onDone={() => setSub(null)} />
+          <SubscriptionForm existing={sub.existing} initialKind={sub.kind} today={today} onDone={(saved) => { setSub(null); if (saved && !sub.existing) setTab('abos'); }} />
         )}
-        {sub.name === 'sim' && <SimForm existing={sub.existing} today={today} onDone={() => setSub(null)} />}
+        {sub.name === 'sim' && (
+          <SimForm existing={sub.existing} today={today} onDone={(saved) => { setSub(null); if (saved) { setViewing(me); setTab(saved === 'abo' ? 'abos' : 'envies'); } }} />
+        )}
+        {sub.name === 'calc' && <Calculator onBack={() => setSub(null)} onAddExpense={(amount) => setSub({ name: 'expense', amount })} />}
         {sub.name === 'settings' && (
           <Settings systemDark={systemDark} today={today} apkUpdate={apkUpdate} onBack={() => setSub(null)} onInvite={() => setSub({ name: 'invite' })} />
         )}
@@ -203,11 +215,9 @@ export function App() {
     );
   }
 
-  const fab =
-    tab === 'budget' && who === me ? { label: 'Dépense', open: (): Sub => ({ name: 'expense' }) }
-    : tab === 'commun' ? { label: 'Dépense commune', open: (): Sub => ({ name: 'expense', kind: 'commun' }) }
-    : tab === 'abos' ? { label: 'Abonnement', open: (): Sub => ({ name: 'subscription' }) }
-    : null;
+  // Le même « + » partout. Il disparaît quand on regarde les données de l'autre, en lecture seule.
+  const canAdd = who === me || tab === 'commun' || tab === 'abos';
+  const add = (next: Sub) => { setAdding(false); setSub(next); };
 
   return (
     <div className="app">
@@ -219,7 +229,8 @@ export function App() {
           setViewing={setViewing}
           today={today}
           onEdit={(e) => setSub({ name: 'expense', existing: e })}
-          onSim={(x) => setSub({ name: 'sim', existing: x })}
+          onEnvies={() => setTab('envies')}
+          onCalc={() => setSub({ name: 'calc' })}
           onSettings={() => setSub({ name: 'settings' })}
           apkUpdate={apkUpdate}
         />
@@ -237,14 +248,37 @@ export function App() {
         <Subscriptions
           today={today}
           onOpen={(x) => setSub({ name: 'subscription', existing: x })}
+        />
+      )}
+      {tab === 'envies' && (
+        <Envies
+          viewing={who}
+          setViewing={setViewing}
+          today={today}
+          onEdit={(e) => setSub({ name: 'expense', existing: e })}
           onSim={(x) => setSub({ name: 'sim', existing: x })}
         />
       )}
-      {tab === 'calc' && <Calculator onAddExpense={(amount) => setSub({ name: 'expense', amount })} />}
-      {fab && (
-        <button className="fab" type="button" onClick={() => setSub(fab.open())}>
-          <IconPlus />{fab.label}
-        </button>
+      {canAdd && (
+        <button className="fab" type="button" aria-label="Ajouter" onClick={() => setAdding(true)}><IconPlus /></button>
+      )}
+      {adding && (
+        <Sheet title="Ajouter" onClose={() => setAdding(false)} actions={null}>
+          <div className="add-menu">
+            <button type="button" className="add-item is-main" onClick={() => add({ name: 'expense', kind: tab === 'commun' ? 'commun' : 'perso' })}>
+              <IconPlus /><span className="switch-text"><b>Dépense</b><span className="sm">{tab === 'commun' ? 'Commune, avec ta part' : 'Perso ou commune'}</span></span>
+            </button>
+            <button type="button" className="add-item" onClick={() => add({ name: 'subscription', kind: tab === 'commun' ? 'commun' : 'perso' })}>
+              <IconCal /><span className="switch-text"><b>Abonnement</b><span className="muted sm">Prélevé régulièrement</span></span>
+            </button>
+            <button type="button" className="add-item is-envie" onClick={() => add({ name: 'expense', envie: true })}>
+              <IconBulb /><span className="switch-text"><b>Envie d'achat</b><span className="muted sm">Pas encore acheté</span></span>
+            </button>
+            <button type="button" className="add-item is-envie" onClick={() => add({ name: 'sim' })}>
+              <IconBulb /><span className="switch-text"><b>Envie d'abonnement</b><span className="muted sm">Voir ce qu'il changerait</span></span>
+            </button>
+          </div>
+        </Sheet>
       )}
       <nav className="tabbar" aria-label="Navigation principale">
         {TABS.map(([id, label, Icon]) => (

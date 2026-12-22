@@ -91,8 +91,8 @@ export function Commun(props: {
         )}
         {settle && (
           <div className="stack">
-            <button className="btn block" type="button" onClick={openPartial}>Remboursement partiel</button>
             <button className="btn block" type="button" onClick={() => setSheet('settle')}><IconCheck />On est quittes</button>
+            <button className="link-btn" type="button" onClick={openPartial}>Remboursement partiel</button>
           </div>
         )}
       </section>
@@ -112,7 +112,7 @@ export function Commun(props: {
       <section className="card" aria-label="Dépenses communes">
         <h2>Dépenses communes</h2>
         <div className="list">
-          {exp.length === 0 && refunds.length === 0 && <p className="empty">Aucune dépense commune ce mois-ci. Touche « Dépense commune » pour en ajouter une.</p>}
+          {exp.length === 0 && refunds.length === 0 && <p className="empty">Aucune dépense commune ce mois-ci. Touche + pour en ajouter une.</p>}
           {exp.map((e) => {
             const c = findCategory(s, e.cat, 'commun');
             const payer = e.payer ?? 'a';

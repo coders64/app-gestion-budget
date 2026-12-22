@@ -70,6 +70,11 @@ async function phone(browser, scheme = 'light') {
   return { page, errors, context, net };
 }
 const text = (page) => page.locator('#root').innerText();
+/** Bouton « + », puis un choix du menu. */
+const add = async (P, name) => {
+  await P.page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await P.page.locator('.add-menu').getByRole('button', { name: new RegExp('^' + name) }).click();
+};
 const shot = (page, name) => page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 
 const browser = await chromium.launch();
@@ -106,7 +111,7 @@ try {
   ok((await text(A.page)).includes('600,00'), 'A : plafond du mois appliqué');
 
   // Ajout d'une dépense avec calcul
-  await A.page.getByRole('button', { name: 'Dépense' }).click();
+  await add(A, 'Dépense');
   await A.page.fill('#f-amount', '12,40');
   await A.page.getByRole('button', { name: 'Plus' }).click();
   await A.page.keyboard.type('8,90');
@@ -115,7 +120,7 @@ try {
   await A.page.getByRole('button', { name: 'Ajouter la dépense' }).click();
   let t = await text(A.page);
   ok(t.includes('578,70'), 'A : reste du mois 578,70');
-  await A.page.getByRole('button', { name: 'Dépense' }).click();
+  await add(A, 'Dépense');
   await A.page.fill('#f-amount', '190');
   await A.page.getByRole('button', { name: 'Ajouter la dépense' }).click();
   t = await text(A.page);
@@ -126,7 +131,7 @@ try {
   await A.page.getByRole('button', { name: 'Enregistrer' }).click();
   t = await text(A.page);
   ok(t.includes('Plus que 28,70') || t.includes('PLUS QUE 28,70'), 'A : modification → plus que 28,70');
-  await A.page.getByRole('button', { name: 'Dépense' }).click();
+  await add(A, 'Dépense');
   await A.page.fill('#f-amount', '5');
   await A.page.getByRole('button', { name: 'Ajouter la dépense' }).click();
   await A.page.getByRole('button', { name: /^Courses.*5,00/ }).click();
@@ -153,7 +158,7 @@ try {
   ok(t.includes('Carrefour') && t.includes('lecture seule'), 'B : voit les dépenses de Jess en lecture seule');
   ok((await B.page.locator('.fab').count()) === 0, 'B : pas de bouton Dépense sur le budget de Jess');
   await B.page.getByRole('button', { name: 'Toi' }).click();
-  await B.page.getByRole('button', { name: 'Dépense' }).click();
+  await add(B, 'Dépense');
   await B.page.fill('#f-amount', '42');
   await B.page.fill('#f-label', 'Cinéma');
   await B.page.getByRole('button', { name: /Loisirs/ }).click();
@@ -174,7 +179,7 @@ try {
   await shot(A.page, '07-calculatrice');
 
   // Mode sombre forcé puis automatique
-  await A.page.getByRole('button', { name: 'Budget' }).click();
+  await A.page.getByRole('button', { name: 'Retour' }).click();
   await A.page.getByRole('button', { name: 'Paramètres' }).click();
   await A.page.getByRole('button', { name: 'Sombre' }).click();
   ok((await A.page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--is-dark').trim())) === '1', 'A : mode sombre forcé');
@@ -186,7 +191,7 @@ try {
   A.net.down = true;
   await A.page.getByRole('button', { name: 'Retour' }).click();
   await A.page.getByRole('button', { name: 'Toi' }).click();
-  await A.page.getByRole('button', { name: 'Dépense' }).click();
+  await add(A, 'Dépense');
   await A.page.fill('#f-amount', '3');
   await A.page.getByRole('button', { name: 'Ajouter la dépense' }).click();
   await A.page.waitForTimeout(2200);
@@ -212,7 +217,7 @@ try {
 
   await A.page.getByRole('button', { name: 'Commun' }).click();
   ok((await text(A.page)).toLowerCase().includes('vous êtes quittes'), 'A : commun vide, vous êtes quittes');
-  await A.page.getByRole('button', { name: 'Dépense commune' }).click();
+  await add(A, 'Dépense');
   await A.page.fill('#f-amount', '40');
   await A.page.fill('#f-label', 'Courses du week-end');
   t = (await text(A.page)).toLowerCase();
@@ -220,7 +225,7 @@ try {
   await A.page.getByRole('button', { name: 'Ajouter la dépense' }).click();
   t = (await text(A.page)).toLowerCase();
   ok(t.includes('léa te doit') && t.includes('20,00'), 'A : Léa te doit 20,00');
-  await A.page.getByRole('button', { name: 'Dépense commune' }).click();
+  await add(A, 'Dépense');
   await A.page.fill('#f-amount', '30');
   await A.page.fill('#f-label', 'Cadeau maman');
   await A.page.getByRole('button', { name: 'Léa', exact: true }).click();
@@ -232,7 +237,7 @@ try {
   ok(t.includes('tu dois à léa') && t.includes('1,00'), 'A : tu dois 1,00 à Léa');
 
   // Part tapée à la main : 40 € sur 63 €, Léa paie le reste.
-  await A.page.getByRole('button', { name: 'Dépense commune' }).click();
+  await add(A, 'Dépense');
   await A.page.fill('#f-amount', '63');
   await A.page.locator('#part-me').fill('40');
   t = (await text(A.page)).toLowerCase();
@@ -245,7 +250,7 @@ try {
 
   // Abonnement commun prélevé aujourd'hui, payé par Léa : la dépense s'ajoute toute seule.
   await A.page.getByRole('button', { name: 'Abonnements', exact: true }).click();
-  await A.page.getByRole('button', { name: 'Abonnement', exact: true }).click();
+  await add(A, 'Abonnement');
   await A.page.fill('#a-name', 'Netflix');
   await A.page.fill('#a-amount', '13,49');
   ok((await text(A.page)).toLowerCase().includes('161,88'), 'A : Netflix soit 161,88 €/an');
@@ -257,7 +262,7 @@ try {
   t = (await text(A.page)).toLowerCase();
   ok(t.includes('netflix') && t.includes('6,75'), 'A : Netflix dans la liste, ta part 6,75');
   // Abonnement perso dans 3 jours, avec un préavis.
-  await A.page.getByRole('button', { name: 'Abonnement', exact: true }).click();
+  await add(A, 'Abonnement');
   await A.page.fill('#a-name', 'Spotify');
   await A.page.fill('#a-amount', '12');
   await A.page.fill('#a-next', soon);
@@ -327,21 +332,24 @@ try {
   const reste = async () => (await A.page.locator('.note .big-hand').innerText()).trim();
   await A.page.getByRole('button', { name: 'Budget', exact: true }).click();
   const resteAvant = await reste();
-  await A.page.getByRole('button', { name: 'Dépense', exact: true }).click();
+  await A.page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await shot(A.page, '14a-menu-ajouter');
+  await A.page.getByRole('button', { name: /^Envie d'achat/ }).click();
   await A.page.fill('#f-amount', '60');
   await A.page.fill('#f-label', 'Baskets');
-  await A.page.getByRole('switch', { name: /Pas encore acheté/ }).click();
   await A.page.getByRole('button', { name: /Shopping/ }).click();
-  ok((await text(A.page)).includes('Prévu pour'), 'A : la date devient « Prévu pour »');
-  await A.page.getByRole('button', { name: 'Garder en envisagé' }).click();
+  ok((await text(A.page)).includes('Prévu pour'), 'A : envie d\'achat, « Prévu pour »');
+  await A.page.getByRole('button', { name: 'Ajouter à mes envies' }).click();
   t = (await text(A.page)).toLowerCase();
-  ok(t.includes('ce que tu envisages') && t.includes('baskets') && t.includes('avec ce que tu envisages'), 'A : Baskets dans « Ce que tu envisages »');
+  ok(t.includes('total, pas encore compté') && t.includes('baskets') && t.includes('reste passerait de'), 'A : Baskets dans l\'onglet Envies, total et impact');
+  await A.page.getByRole('button', { name: 'Budget', exact: true }).click();
+  t = (await text(A.page)).toLowerCase();
+  ok(t.includes('tu envisages') && !t.includes('baskets'), 'A : Budget ne garde qu\'une ligne de résumé');
   ok((await reste()) === resteAvant, `A : le vrai reste du mois ne bouge pas (${resteAvant})`);
-  ok(t.includes('total des achats') && t.includes('reste passerait de'), 'A : total des envisagés et impact sur le plafond');
-  await shot(A.page, '14-envisage-budget');
+  await A.page.waitForTimeout(2700);
+  await shot(A.page, '14-budget');
 
-  await A.page.getByRole('button', { name: 'Abonnements', exact: true }).click();
-  await A.page.getByRole('button', { name: 'Et si je prenais un abonnement ?' }).click();
+  await add(A, "Envie d'abonnement");
   await A.page.fill('#s-name', 'Deezer');
   await A.page.fill('#s-amount', '11');
   t = (await text(A.page)).toLowerCase();
@@ -355,27 +363,38 @@ try {
   await A.page.getByRole('switch', { name: /Essai gratuit/ }).click();
   await A.page.fill('#s-start', today);
   ok((await text(A.page)).toLowerCase().includes('−11,00'), 'A : sans essai, de nouveau −11,00 ce mois-ci');
-  await A.page.getByRole('button', { name: 'Garder en envisagé' }).click();
+  await A.page.getByRole('button', { name: 'Ajouter à mes envies' }).click();
   t = (await text(A.page)).toLowerCase();
-  ok(t.includes('envisagés') && t.includes('deezer') && t.includes('avec ce que tu envisages'), 'A : Deezer dans les envisagés');
-  ok(!t.includes('résilier avant le') || !(await A.page.locator('.sub-card', { hasText: 'Deezer' }).count()), 'A : Deezer pas dans les vrais abonnements');
+  ok(t.includes('deezer') && t.includes('/mois') && t.includes('baskets'), 'A : Deezer dans les envies');
+  await A.page.getByRole('button', { name: /Baskets/ }).click();
+  await A.page.waitForTimeout(2700);
+  await shot(A.page, '16-envies');
+  await A.page.getByRole('button', { name: 'Abonnements', exact: true }).click();
+  ok(!(await A.page.locator('.sub-card', { hasText: 'Deezer' }).count()), 'A : Deezer pas dans les vrais abonnements');
   await sync(A);
 
   await sync(B);
+  await B.page.getByRole('button', { name: 'Envies', exact: true }).click();
   await B.page.getByRole('button', { name: 'Jess', exact: true }).click();
+  await shot(B.page, '17-envies-de-jess');
   t = (await text(B.page)).toLowerCase();
   ok(t.includes('deezer') && (await B.page.getByRole('button', { name: 'Je le prends' }).count()) === 0, 'B : voit Deezer envisagé par Jess, sans pouvoir le prendre');
 
+  await A.page.getByRole('button', { name: 'Envies', exact: true }).click();
+  await A.page.getByRole('button', { name: /Deezer/ }).click();
+  await A.page.getByRole('button', { name: 'Je le prends' }).click();
+  await A.page.getByRole('button', { name: /Baskets/ }).click();
+  await A.page.getByRole('button', { name: "Je l'achète" }).click();
+  ok((await text(A.page)).includes('Une envie ?'), 'A : onglet Envies vide');
   await A.page.getByRole('button', { name: 'Budget', exact: true }).click();
-  await A.page.locator('.env-item', { hasText: 'Deezer' }).getByRole('button', { name: 'Je le prends' }).click();
-  await A.page.locator('.env-item', { hasText: 'Baskets' }).getByRole('button', { name: "Je l'achète" }).click();
   t = (await text(A.page)).toLowerCase();
-  ok(!t.includes('ce que tu envisages'), 'A : plus rien d\'envisagé');
+  ok(!t.includes('tu envisages'), 'A : plus rien d\'envisagé');
   ok((await A.page.locator('.li', { hasText: 'Deezer' }).filter({ hasText: 'ajoutée toute seule' }).count()) === 1, 'A : Deezer pris, sa dépense du jour ajoutée toute seule');
   ok((await A.page.locator('.li', { hasText: 'Baskets' }).count()) === 1, 'A : Baskets achetées, dans les dernières dépenses');
   ok((await reste()) !== resteAvant, 'A : le reste du mois tient compte des achats faits');
 
   // --- Nouvelle adresse de l'appli : Jess relie un téléphone vierge avec le code secret du script ---
+  await sync(A); // sinon les achats faits à l'instant ne sont pas encore partis
   const C = await phone(browser);
   await C.page.goto(BASE);
   await C.page.getByText("C'est moi qui ai installé le script Google").click();
@@ -395,6 +414,19 @@ try {
   t = (await text(C.page)).toLowerCase();
   ok(t.includes('toi') && t.includes('léa') && t.includes('baskets'), 'C : relié comme Jess, retrouve ses dépenses');
   await shot(C.page, '16-relier-avec-code');
+  // Une envie dont le mois est passé : l'appli demande si elle a été achetée.
+  await add(C, "Envie d'achat");
+  await C.page.fill('#f-amount', '110');
+  await C.page.fill('#f-label', 'Chaise');
+  await C.page.fill('#f-date', isoOf(new Date(now.getFullYear(), now.getMonth() - 1, 15)));
+  await C.page.getByRole('button', { name: 'Ajouter à mes envies' }).click();
+  await C.page.getByRole('button', { name: /Chaise/ }).click();
+  t = await text(C.page);
+  ok(t.includes("Tu l'as acheté ?") && t.includes('110,00') && t.includes("Oui, je l'ai acheté"), 'C : envie d\'un mois passé, « Tu l\'as acheté ? »');
+  await shot(C.page, '18-envie-passee');
+  await C.page.getByRole('button', { name: 'Budget', exact: true }).click();
+  ok((await text(C.page)).includes('1 achat à confirmer'), 'C : Budget signale l\'achat à confirmer');
+  await shot(C.page, '19-budget-a-confirmer');
 
   const width = await A.page.evaluate(() => document.documentElement.scrollWidth);
   ok(width <= 390, `pas de défilement horizontal (${width})`);

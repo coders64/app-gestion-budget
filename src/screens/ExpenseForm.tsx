@@ -5,7 +5,7 @@ import { eur, evalExpr, hasOp, numToInput, parseAmount } from '../domain/money';
 import { other, type ExpenseRec } from '../domain/types';
 import { newId } from '../data/ids';
 import { useStore } from '../data/store';
-import { PayerAndPart, Seg, Sheet, SubHead, SwitchRow, toast } from '../ui/kit';
+import { PayerAndPart, Seg, Sheet, SubHead, toast } from '../ui/kit';
 
 const OPS: Array<[string, string]> = [['+', 'Plus'], ['−', 'Moins'], ['×', 'Multiplier'], ['÷', 'Diviser']];
 
@@ -15,8 +15,10 @@ export function ExpenseForm(props: {
   existing?: ExpenseRec;
   initialAmount?: string;
   initialKind?: ExpenseKind;
+  /** Une envie d'achat : elle ne compte dans aucun vrai chiffre. */
+  envie?: boolean;
   today: string;
-  onDone: (month?: string, kind?: ExpenseKind) => void;
+  onDone: (saved?: { month: string; kind: ExpenseKind; envie: boolean }) => void;
 }) {
   const store = useStore();
   const s = store.snapshot();
@@ -31,7 +33,7 @@ export function ExpenseForm(props: {
   const [cat, setCat] = useState(ex?.cat ?? cats[0]?.id ?? '');
   const [payerIsMe, setPayerIsMe] = useState(ex?.payer ? ex.payer === me : true);
   const [share, setShare] = useState(myShare(me, ex?.partA ?? 0.5));
-  const [envisage, setEnvisage] = useState(ex?.envisage ?? false);
+  const isEnvie = ex?.envisage ?? props.envie ?? false;
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const amountRef = useRef<HTMLInputElement>(null);
@@ -52,7 +54,8 @@ export function ExpenseForm(props: {
     amountRef.current?.focus();
   }
 
-  function save() {
+  /** envisage : garder en envie. Sinon, c'est une vraie dépense. */
+  function save(envisage: boolean) {
     const amount = parseAmount(expr);
     if (amount === null) {
       setError('Entre un montant, par exemple 12,50 ou 12,40+8,90.');
@@ -66,7 +69,7 @@ export function ExpenseForm(props: {
       id: ex?.id ?? newId('dep'),
       type: 'expense',
       owner: isC ? 'commun' : ex?.owner ?? me,
-      date,
+      date: ex?.envisage && !envisage && date > props.today ? props.today : date,
       amount,
       label: label.trim(),
       cat,
@@ -84,29 +87,30 @@ export function ExpenseForm(props: {
     store.put<ExpenseRec>(rec);
     toast(
       envisage
-        ? `Gardé en envisagé : ${eur(amount)}`
+        ? `${ex ? 'Envie modifiée' : 'Ajouté à tes envies'} : ${eur(amount)}`
         : ex?.envisage
           ? `${rec.label || 'Achat'} ajouté à tes dépenses`
           : ex
             ? 'Dépense modifiée'
             : `${isC ? 'Dépense commune ajoutée' : 'Dépense ajoutée'} : ${eur(amount)}`
     );
-    props.onDone(date.slice(0, 7), kind);
+    props.onDone({ month: rec.date.slice(0, 7), kind, envie: envisage });
   }
 
   function remove() {
     if (!ex) return;
     store.remove(ex.id);
-    toast(ex.envisage ? 'Retiré de ce que tu envisages' : 'Dépense supprimée');
-    props.onDone(undefined, kind);
+    toast(ex.envisage ? 'Retiré de tes envies' : 'Dépense supprimée');
+    props.onDone();
   }
 
-  const title = ex?.envisage ? 'Achat envisagé' : ex ? 'Modifier la dépense' : isC ? 'Dépense commune' : 'Nouvelle dépense';
+  const title = isEnvie ? "Envie d'achat" : ex ? 'Modifier la dépense' : isC ? 'Dépense commune' : 'Nouvelle dépense';
   return (
     <>
-      <SubHead title={title} onBack={() => props.onDone(undefined, kind)} />
+      <SubHead title={title} onBack={() => props.onDone()} />
       <main className="screen sub" style={{ paddingTop: 8 }}>
         {!ex && <Seg<ExpenseKind> wide items={[['perso', 'Perso'], ['commun', 'Commun']]} value={kind} onChange={changeKind} label="Type de dépense" />}
+        {isEnvie && !ex && <p className="muted">Un achat qui te tente. Il ne compte pas dans ton budget tant que tu ne l'as pas acheté.</p>}
         {ex?.subId && (
           <p className="info">
             <b>Ajoutée toute seule le jour du prélèvement.</b>
@@ -138,18 +142,10 @@ export function ExpenseForm(props: {
             <input id="f-label" className="input" placeholder="Facultatif" autoComplete="off" value={label} onChange={(e) => setLabel(e.target.value)} />
           </div>
           <div className="field">
-            <label className="flabel" htmlFor="f-date">{envisage ? 'Prévu pour' : 'Date'}</label>
+            <label className="flabel" htmlFor="f-date">{isEnvie ? 'Prévu pour' : 'Date'}</label>
             <input id="f-date" className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
         </div>
-        {!ex?.subId && (
-          <SwitchRow
-            title="Pas encore acheté"
-            desc="Tu l'envisages : il s'affiche en pointillés dans le budget, sans compter dans tes vrais chiffres"
-            on={envisage}
-            onChange={setEnvisage}
-          />
-        )}
         <div className="field">
           <span className="flabel" id="f-cat">Catégorie</span>
           <div className="chips" role="group" aria-labelledby="f-cat">
@@ -171,12 +167,13 @@ export function ExpenseForm(props: {
           />
         )}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="btn primary block" type="button" onClick={save}>
-          {envisage ? (ex?.envisage ? 'Enregistrer' : 'Garder en envisagé') : ex?.envisage ? "Je l'achète" : ex ? 'Enregistrer' : 'Ajouter la dépense'}
+        <button className="btn primary block" type="button" onClick={() => save(isEnvie)}>
+          {ex ? 'Enregistrer' : isEnvie ? 'Ajouter à mes envies' : 'Ajouter la dépense'}
         </button>
+        {ex?.envisage && <button className="btn block" type="button" onClick={() => save(false)}>Je l'achète</button>}
         {ex && (
           <button className="link-btn" type="button" onClick={() => setConfirmDelete(true)}>
-            {ex.envisage ? 'Retirer de ce que tu envisages' : 'Supprimer cette dépense'}
+            {ex.envisage ? 'Retirer de mes envies' : 'Supprimer cette dépense'}
           </button>
         )}
       </main>

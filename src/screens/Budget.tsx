@@ -1,14 +1,13 @@
 import { categoryRows, findCategory, firstMonth, monthSummary, recentExpenses, shareAmt, type CategoryRow, type MonthSummary } from '../domain/budget';
-import { dateShort, monthLabel, monthName, shiftMonth, timeShort } from '../domain/dates';
+import { dateShort, monthLabel, shiftMonth, timeShort } from '../domain/dates';
 import { eur, eurShort } from '../domain/money';
-import { prevus, FREQ } from '../domain/subs';
+import { prevus } from '../domain/subs';
 import { envisaged, type Envisaged } from '../domain/forecast';
-import type { SubscriptionRec } from '../domain/types';
 import { apkUrl, type RemoteVersion } from '../native/update';
 import { other, type ExpenseRec, type MemberKey, type Snapshot } from '../domain/types';
 import { useStore, type Store } from '../data/store';
-import { IconCheck, IconCloud, IconCloudOff, IconDown, IconGear, IconLeft, IconRefresh, IconRight, IconX } from '../ui/icons';
-import { Seg, toast } from '../ui/kit';
+import { IconCalc, IconCloud, IconCloudOff, IconGear, IconLeft, IconRefresh, IconRight } from '../ui/icons';
+import { Seg } from '../ui/kit';
 
 export function SyncLine({ store }: { store: Store }) {
   const s = store.sync;
@@ -38,7 +37,8 @@ export function Budget(props: {
   setViewing: (m: MemberKey) => void;
   today: string;
   onEdit: (e: ExpenseRec) => void;
-  onSim: (sub: SubscriptionRec) => void;
+  onEnvies: () => void;
+  onCalc: () => void;
   onSettings: () => void;
   apkUpdate?: RemoteVersion | null;
 }) {
@@ -58,9 +58,10 @@ export function Budget(props: {
   return (
     <main className="screen">
       <header className="head">
-        <h1 className="title-hand"><span className="hl">{monthLabel(props.month)}</span></h1>
+        <h1 className="title-hand"><span className="hl">{props.month.slice(0, 4) === cur.slice(0, 4) ? monthLabel(props.month).replace(/ \d{4}$/, '') : monthLabel(props.month)}</span></h1>
         <div className="head-actions">
           <RefreshButton store={store} />
+          <button className="icon-btn" type="button" onClick={props.onCalc} aria-label="Calculatrice"><IconCalc /></button>
           <button className="icon-btn" type="button" onClick={props.onSettings} aria-label="Paramètres"><IconGear /></button>
         </div>
       </header>
@@ -79,15 +80,12 @@ export function Budget(props: {
         </a>
       )}
       {ro && <p className="pill-note">Budget de {s.members[who].name} · lecture seule</p>}
-      <ResteCard sum={sum} planned={plannedTotal} poss={ro ? 'sa' : 'ta'} env={env?.thisMonth ?? 0} ro={ro} />
-      {env && env.items.length > 0 && (
-        <EnvCard env={env} store={store} me={me} ro={ro} today={props.today} s={s} reste={sum.reste} plafond={sum.plafond} onEdit={props.onEdit} onSim={props.onSim} />
-      )}
-      <CategoryCard rows={rows} seuil={s.prefs.seuil} />
+      <ResteCard sum={sum} planned={plannedTotal} poss={ro ? 'sa' : 'ta'} env={env} ro={ro} onEnvies={props.onEnvies} />
+      <CategoryCard rows={rows} seuil={s.prefs.seuil} abos={sum.abos + plannedTotal > 0.004} />
       <section className="card" aria-label="Dernières dépenses">
         <h2>Dernières dépenses</h2>
         <div className="list">
-          {recent.length === 0 && <p className="empty">Aucune dépense ce mois-ci.{!ro && ' Touche « Dépense » pour en ajouter une.'}</p>}
+          {recent.length === 0 && <p className="empty">Aucune dépense ce mois-ci.{!ro && ' Touche + pour en ajouter une.'}</p>}
           {recent.map((e) => (
             <ExpenseRow key={e.id} e={e} who={who} s={s} today={props.today} poss={ro ? 'sa' : 'ta'} onOpen={!ro && (e.owner === me || e.owner === 'commun') ? () => props.onEdit(e) : undefined} />
           ))}
@@ -97,20 +95,18 @@ export function Budget(props: {
   );
 }
 
-function EnvLine({ amount, ro }: { amount: number; ro: boolean }) {
+/** Résumé des envies sur une ligne : le détail est dans l'onglet Envies. */
+function EnvLine({ env, reste, ro, onOpen }: { env: Envisaged; reste: number | null; ro: boolean; onOpen: () => void }) {
+  const ask = env.items.filter((x) => x.kind === 'achat' && x.when === 'passe').length;
+  const parts = [env.achats > 0 && eur(env.achats), env.monthly > 0 && `${eur(env.monthly)}/mois`].filter(Boolean).join(' + ');
   return (
-    <button
-      type="button"
-      className="env-line"
-      onClick={() => {
-        document.getElementById('envisage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }}
-    >
+    <button type="button" className="env-line" onClick={onOpen}>
       <span className="switch-text">
-        <span className="muted sm">{ro ? "Avec ce qu'elle envisage" : 'Avec ce que tu envisages'}</span>
-        <b>{eur(amount)}</b>
+        <span>{ro ? 'Elle envisage' : 'Tu envisages'} <b className="env-amt">{parts}</b></span>
+        {env.thisMonth > 0 && reste !== null && <span className="muted sm">{ro ? 'Son' : 'Ton'} reste passerait à {eur(reste - env.thisMonth)}</span>}
+        {ask > 0 && !ro && <span className="sm env-todo">{ask} achat{ask > 1 ? 's' : ''} à confirmer</span>}
       </span>
-      <IconDown />
+      <IconRight />
     </button>
   );
 }
@@ -120,7 +116,8 @@ function AbosLine({ amount }: { amount: number }) {
   return <span className="muted sm">+ {eur(amount)} d'abonnements ce mois-ci, hors plafond</span>;
 }
 
-function ResteCard({ sum, planned, poss, env, ro }: { sum: MonthSummary; planned: number; poss: string; env: number; ro: boolean }) {
+function ResteCard({ sum, planned, poss, env, ro, onEnvies }: { sum: MonthSummary; planned: number; poss: string; env: Envisaged | null; ro: boolean; onEnvies: () => void }) {
+  const envLine = env && env.items.length > 0 && <EnvLine env={env} reste={sum.reste} ro={ro} onOpen={onEnvies} />;
   if (!sum.plafond || sum.reste === null) {
     return (
       <section className="note" aria-label="Dépensé ce mois">
@@ -129,7 +126,7 @@ function ResteCard({ sum, planned, poss, env, ro }: { sum: MonthSummary; planned
         <div className="big-row"><span className="big-hand">{eur(sum.perso + sum.commun)}</span></div>
         <AbosLine amount={sum.abos + planned} />
         <span className="muted sm">Pas de plafond du mois. Tu peux en fixer un dans Paramètres.</span>
-        {env > 0 && <EnvLine amount={sum.perso + sum.commun + env} ro={ro} />}
+        {envLine}
       </section>
     );
   }
@@ -154,153 +151,12 @@ function ResteCard({ sum, planned, poss, env, ro }: { sum: MonthSummary; planned
         {sum.commun > 0 && <span><i style={{ background: 'var(--note-commun)' }} />{eur(sum.commun)} {poss} part du commun</span>}
       </div>
       <AbosLine amount={sum.abos + planned} />
-      {env > 0 && <EnvLine amount={sum.reste - env} ro={ro} />}
+      {envLine}
     </section>
   );
 }
 
-function EnvCard(props: {
-  env: Envisaged;
-  store: Store;
-  me: MemberKey;
-  ro: boolean;
-  today: string;
-  s: Snapshot;
-  reste: number | null;
-  plafond: number | null;
-  onEdit: (e: ExpenseRec) => void;
-  onSim: (sub: SubscriptionRec) => void;
-}) {
-  const { env, store, me, ro, today, s } = props;
-  const editable = (owner: string) => !ro && (owner === me || owner === 'commun');
-
-  function buy(e: ExpenseRec, keepDate: boolean) {
-    const { envisage: _drop, ...rest } = e;
-    store.put<ExpenseRec>({ ...rest, id: e.id, date: keepDate || e.date <= today ? e.date : today, createdAt: Date.now() });
-    toast(`${e.label || 'Achat'} ajouté à tes dépenses`);
-  }
-  function drop(e: ExpenseRec) {
-    store.remove(e.id);
-    toast('Retiré de ce que tu envisages');
-  }
-  function take(sub: SubscriptionRec) {
-    const { envisage: _drop, ...rest } = sub;
-    store.put<SubscriptionRec>({ ...rest, id: sub.id, createdAt: Date.now() });
-    store.materialize(today);
-    toast(`${sub.name} ajouté à tes abonnements`);
-  }
-
-  return (
-    <section id="envisage" className="dash-card" aria-label="Ce que tu envisages">
-      <div className="card-head">
-        <h2>{ro ? "Ce qu'elle envisage" : 'Ce que tu envisages'}</h2>
-        {env.achats > 0 ? (
-          <span className="env-sum"><span className="muted sm">Total, pas encore compté</span><b>{eur(env.achats)}</b></span>
-        ) : (
-          <span className="muted sm">pas encore compté</span>
-        )}
-      </div>
-      {env.items.map((x) => {
-        if (x.kind === 'achat') {
-          const e = x.item;
-          const c = findCategory(s, e.cat, e.owner);
-          const can = editable(e.owner);
-          const head = (
-            <>
-              <span className="li-main">
-                <span className="li-title">{e.label || c.name}</span>
-                <span className="li-sub">
-                  {c.name} · {x.when === 'passe' ? "c'était prévu pour le" : 'prévu pour le'} {dateShort(e.date, today)}
-                  {e.owner === 'commun' && <span className="badge soft">Commun</span>}
-                </span>
-              </span>
-              <span className="li-amt">{eur(e.amount)}{e.owner === 'commun' && <span className="sm muted">{ro ? 'sa' : 'ta'} part {eur(x.share)}</span>}</span>
-            </>
-          );
-          return (
-            <div className="env-item" key={e.id}>
-              {can ? <button type="button" className="env-head" onClick={() => props.onEdit(e)}>{head}</button> : <div className="env-head">{head}</div>}
-              {can && x.when === 'passe' && (
-                <>
-                  <span className="env-ask">Tu l'as acheté ?</span>
-                  <div className="grid2">
-                    <button className="btn sm" type="button" onClick={() => drop(e)}><IconX />Non, je retire</button>
-                    <button className="btn sm primary" type="button" onClick={() => buy(e, true)}><IconCheck />Oui</button>
-                  </div>
-                </>
-              )}
-              {can && x.when !== 'passe' && (
-                <div className="grid2">
-                  <button className="btn sm" type="button" onClick={() => drop(e)}><IconX />Retirer</button>
-                  <button className="btn sm primary" type="button" onClick={() => buy(e, false)}><IconCheck />Je l'achète</button>
-                </div>
-              )}
-            </div>
-          );
-        }
-        const sub = x.item;
-        const can = editable(sub.owner);
-        const head = (
-          <>
-            <span className="li-main">
-              <span className="li-title">{sub.name}</span>
-              <span className="li-sub">
-                Abonnement · {x.charges ? `${eur(x.charges * x.share)} en ${monthName(today.slice(0, 7))}` : sub.essai ? `gratuit jusqu'au ${dateShort(sub.anchor, today)}` : `rien à payer en ${monthName(today.slice(0, 7))}`}
-                <span className="badge plain">Envisagé</span>
-                {sub.essai && <span className="badge warn">Essai gratuit</span>}
-                {sub.owner === 'commun' && <span className="badge soft">Commun</span>}
-              </span>
-            </span>
-            <span className="li-amt">{eur(sub.amount)}<span className="sm muted">{FREQ[sub.freq].per.slice(1)}</span></span>
-          </>
-        );
-        return (
-          <div className="env-item" key={sub.id}>
-            {can ? <button type="button" className="env-head" onClick={() => props.onSim(sub)}>{head}</button> : <div className="env-head">{head}</div>}
-            {can && (
-              <div className="grid2">
-                <button className="btn sm" type="button" onClick={() => props.onSim(sub)}>Voir l'impact</button>
-                <button className="btn sm primary" type="button" onClick={() => take(sub)}><IconCheck />Je le prends</button>
-              </div>
-            )}
-          </div>
-        );
-      })}
-      {(env.achats > 0 || env.monthly > 0) && (
-        <div className="env-total">
-          {env.achats > 0 && (
-            <div className="row-between"><b>Total des achats</b><b>{eur(env.achats)}</b></div>
-          )}
-          {props.plafond !== null &&
-            env.months.map(({ month, amount }) => {
-              const name = monthName(month).replace(/^./, (c) => c.toUpperCase());
-              if (month === today.slice(0, 7) && props.reste !== null) {
-                const after = props.reste - amount;
-                return (
-                  <span key={month} className="sm">
-                    {name} : {ro ? 'son' : 'ton'} reste passerait de {eur(props.reste)} à <b className={after < 0 ? 't-over' : ''}>{eur(after)}</b>
-                  </span>
-                );
-              }
-              const left = props.plafond! - amount;
-              return (
-                <span key={month} className="sm">
-                  {name} : {eur(amount)} sur {ro ? 'son' : 'ton'} plafond de {eurShort(props.plafond!)}
-                  {left < 0 ? <b className="t-over"> · {eur(-left)} de trop</b> : ` · il resterait ${eur(left)}`}
-                </span>
-              );
-            })}
-          {env.passes > 0 && (
-            <span className="sm">dont {eur(env.passes)} prévus pour un mois déjà passé : dis plus haut si tu les as achetés</span>
-          )}
-          {env.monthly > 0 && <span className="muted sm">Abonnements envisagés : +{eur(env.monthly)}/mois, hors plafond</span>}
-        </div>
-      )}
-    </section>
-  );
-}
-
-function CategoryCard({ rows, seuil }: { rows: CategoryRow[]; seuil: number }) {
+function CategoryCard({ rows, seuil, abos }: { rows: CategoryRow[]; seuil: number; abos: boolean }) {
   return (
     <section className="card" aria-label="Par catégorie">
       <h2>Par catégorie</h2>
@@ -310,6 +166,7 @@ function CategoryCard({ rows, seuil }: { rows: CategoryRow[]; seuil: number }) {
         <span><i style={{ background: 'var(--warn)' }} />Bientôt au plafond ({seuil}&nbsp;%)</span>
         <span><i style={{ background: 'var(--over)' }} />Plafond dépassé</span>
       </div>
+      {abos && <p className="muted sm">Les abonnements comptent dans leur catégorie, mais pas dans le reste du mois.</p>}
     </section>
   );
 }

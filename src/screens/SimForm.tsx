@@ -15,7 +15,7 @@ type Kind = 'perso' | 'commun';
 const FREQS: Array<[Freq, string]> = (Object.keys(FREQ) as Freq[]).map((f) => [f, FREQ[f].short]);
 
 /** « Et si je le prenais ? » : un abonnement envisagé, et ce qu'il changerait. */
-export function SimForm(props: { existing?: SubscriptionRec; today: string; onDone: () => void }) {
+export function SimForm(props: { existing?: SubscriptionRec; today: string; onDone: (saved?: 'envie' | 'abo') => void }) {
   const store = useStore();
   const s = store.snapshot();
   const me = store.config!.me;
@@ -93,14 +93,14 @@ export function SimForm(props: { existing?: SubscriptionRec; today: string; onDo
     if (keep) rec.envisage = true;
     store.put<SubscriptionRec>(rec);
     if (!keep) store.materialize(props.today);
-    toast(keep ? `${rec.name} gardé en envisagé` : `${rec.name} ajouté à tes abonnements`);
-    props.onDone();
+    toast(keep ? ex ? 'Envie modifiée' : `${rec.name} ajouté à tes envies` : `${rec.name} ajouté à tes abonnements`);
+    props.onDone(keep ? 'envie' : 'abo');
   }
 
   function remove() {
     if (!ex) return;
     store.remove(ex.id);
-    toast('Simulation supprimée');
+    toast('Retiré de tes envies');
     props.onDone();
   }
 
@@ -110,7 +110,7 @@ export function SimForm(props: { existing?: SubscriptionRec; today: string; onDo
 
   return (
     <>
-      <SubHead title="Et si je le prenais ?" onBack={props.onDone} />
+      <SubHead title="Et si je le prenais ?" onBack={() => props.onDone()} />
       <main className="screen sub" style={{ paddingTop: 8 }}>
         {ro ? (
           <p className="pill-note">Envisagé par {her} · lecture seule</p>
@@ -157,14 +157,14 @@ export function SimForm(props: { existing?: SubscriptionRec; today: string; onDo
         {!ro && (
           <div className="stack">
             <button className="btn primary block" type="button" onClick={() => save(false)}><IconCheck />Je le prends</button>
-            <button className="btn dashed block" type="button" onClick={() => save(true)}>Garder en envisagé</button>
-            {ex && <button className="link-btn" type="button" onClick={() => setConfirmDelete(true)}>Supprimer la simulation</button>}
+            <button className="btn dashed block" type="button" onClick={() => save(true)}>{ex ? 'Enregistrer' : 'Ajouter à mes envies'}</button>
+            {ex && <button className="link-btn" type="button" onClick={() => setConfirmDelete(true)}>Retirer de mes envies</button>}
           </div>
         )}
       </main>
       {confirmDelete && ex && (
-        <Sheet title="Supprimer la simulation ?" onClose={() => setConfirmDelete(false)} actions={<button className="btn block danger" type="button" onClick={remove}>Supprimer</button>}>
-          <p className="muted">{ex.name} n'apparaîtra plus dans ce que tu envisages.</p>
+        <Sheet title="Retirer cette envie ?" onClose={() => setConfirmDelete(false)} actions={<button className="btn block danger" type="button" onClick={remove}>Supprimer</button>}>
+          <p className="muted">{ex.name} n'apparaîtra plus dans tes envies.</p>
         </Sheet>
       )}
     </>

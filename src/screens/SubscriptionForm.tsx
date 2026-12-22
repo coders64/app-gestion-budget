@@ -21,7 +21,7 @@ function eqText(amount: string, freq: Freq): string {
   return `Soit ${eur(m)}/mois et ${eur(m * 12)}/an`;
 }
 
-export function SubscriptionForm(props: { existing?: SubscriptionRec; initialKind?: Kind; today: string; onDone: () => void }) {
+export function SubscriptionForm(props: { existing?: SubscriptionRec; initialKind?: Kind; today: string; onDone: (saved?: boolean) => void }) {
   const store = useStore();
   const s = store.snapshot();
   const me = store.config!.me;
@@ -120,7 +120,7 @@ export function SubscriptionForm(props: { existing?: SubscriptionRec; initialKin
     store.put<SubscriptionRec>(rec);
     store.materialize(props.today);
     toast(ex ? 'Abonnement enregistré' : `${rec.name} ajouté`);
-    props.onDone();
+    props.onDone(true);
   }
 
   function resilie() {
@@ -147,7 +147,7 @@ export function SubscriptionForm(props: { existing?: SubscriptionRec; initialKin
   const title = ex ? ex.name || 'Abonnement' : 'Nouvel abonnement';
   return (
     <>
-      <SubHead title={title} onBack={props.onDone} />
+      <SubHead title={title} onBack={() => props.onDone()} />
       <main className="screen sub" style={{ paddingTop: 8 }}>
         {ro && <p className="pill-note">Abonnement de {her} · lecture seule</p>}
         {ex?.resilieLe && (

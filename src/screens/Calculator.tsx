@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { eur, evalExpr, numToInput, r2 } from '../domain/money';
 import { IconDel, IconPlus } from '../ui/icons';
-import { Seg } from '../ui/kit';
+import { Seg, SubHead } from '../ui/kit';
 
 type Mode = 'calc' | 'mensuel';
 const PER_MONTH: Record<string, number> = { jour: 365 / 12, semaine: 52 / 12, mois: 1, trimestre: 1 / 3, an: 1 / 12 };
@@ -13,7 +13,7 @@ const KEYS: Array<[string, string?, string?]> = [
   ['0', 'k-zero'], [',', '', 'Virgule']
 ];
 
-export function Calculator({ onAddExpense }: { onAddExpense: (amount: string) => void }) {
+export function Calculator({ onAddExpense, onBack }: { onAddExpense: (amount: string) => void; onBack: () => void }) {
   const [mode, setMode] = useState<Mode>('calc');
   const [expr, setExpr] = useState('');
   const [amount, setAmount] = useState('2,50');
@@ -42,8 +42,9 @@ export function Calculator({ onAddExpense }: { onAddExpense: (amount: string) =>
   const monthly = Number.isFinite(m) && m > 0 ? m * PER_MONTH[freq] : null;
 
   return (
-    <main className="screen">
-      <header className="head"><h1 className="title-hand"><span className="hl">Calculatrice</span></h1></header>
+    <>
+    <SubHead title="Calculatrice" onBack={onBack} />
+    <main className="screen sub" style={{ paddingTop: 8 }}>
       <Seg<Mode> wide items={[['calc', 'Calcul'], ['mensuel', 'Par mois et par an']]} value={mode} onChange={setMode} />
       {mode === 'calc' ? (
         <>
@@ -84,5 +85,6 @@ export function Calculator({ onAddExpense }: { onAddExpense: (amount: string) =>
         </>
       )}
     </main>
+    </>
   );
 }
