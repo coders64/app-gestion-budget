@@ -75,7 +75,7 @@ _Avoid_: règlement, virement
 ### Prêts
 
 **Prêt**:
-De l'argent qu'une membre a prêté ou avancé à quelqu'un d'autre que sa sœur. Il ne compte pas dans le budget. Entre les deux sœurs, c'est le solde du commun qui sert.
+De l'argent qu'une membre a prêté ou avancé à quelqu'un d'autre que sa sœur. Il ne compte pas dans le budget, et l'appli ne le montre pas à l'autre membre. Entre les deux sœurs, c'est le solde du commun qui sert.
 _Avoid_: créance, dette, « on te doit »
 
 ### Abonnements

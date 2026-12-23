@@ -424,7 +424,7 @@ try {
   await sync(B);
   await B.page.getByRole('button', { name: 'Prêts', exact: true }).click();
   t = await text(B.page);
-  ok(t.includes('Marie') && t.includes('lecture seule') && (await B.page.locator('.fab').count()) === 0, 'B : voit les prêts de Jess en lecture seule');
+  ok(t.includes('Aucun prêt') && !t.includes('Marie') && !t.includes('Jess'), 'B : ne voit pas les prêts de Jess');
   await shot(B.page, '21-prets-sombre');
   await A.page.getByRole('button', { name: 'Ajouter', exact: true }).click();
   await A.page.screenshot({ path: `${SHOTS}/22-menu.png` });

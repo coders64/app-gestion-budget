@@ -223,7 +223,7 @@ export function App() {
   }
 
   // Le même « + » partout. Il disparaît quand on regarde les données de l'autre, en lecture seule.
-  const canAdd = who === me || tab === 'commun' || tab === 'abos';
+  const canAdd = who === me || tab === 'commun' || tab === 'abos' || tab === 'prets';
   const add = (next: Sub) => { setAdding(false); setSub(next); };
 
   return (
@@ -268,8 +268,6 @@ export function App() {
       )}
       {tab === 'prets' && (
         <Loans
-          viewing={who}
-          setViewing={setViewing}
           today={today}
           onLend={(person) => setSub({ name: 'loan', person })}
           onEdit={(l) => setSub({ name: 'loan', existing: l })}

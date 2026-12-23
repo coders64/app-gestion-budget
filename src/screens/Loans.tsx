@@ -2,28 +2,23 @@ import { useState } from 'react';
 import { dateShort } from '../domain/dates';
 import { loansByPerson, loansTotal, type PersonLoans } from '../domain/loans';
 import { eur, numToInput, parseAmount } from '../domain/money';
-import { other, type LoanRec, type MemberKey } from '../domain/types';
+import type { LoanRec } from '../domain/types';
 import { newId } from '../data/ids';
 import { useStore } from '../data/store';
 import { IconCheck, IconDown, IconPlus } from '../ui/icons';
-import { Seg, Sheet, toast } from '../ui/kit';
+import { Sheet, toast } from '../ui/kit';
 import { RefreshButton, SyncLine } from './Budget';
 
-/** L'argent prêté à d'autres personnes, et ce qu'elles ont rendu. Rien de tout ça ne compte dans le budget. */
+/** L'argent prêté à d'autres personnes, et ce qu'elles ont rendu. Hors budget, et jamais montré à l'autre sœur. */
 export function Loans(props: {
-  viewing: MemberKey;
-  setViewing: (m: MemberKey) => void;
   today: string;
   onLend: (person: string) => void;
   onEdit: (l: LoanRec) => void;
 }) {
   const store = useStore();
-  const s = store.snapshot();
   const me = store.config!.me;
-  const who = props.viewing;
-  const ro = who !== me;
   const { today } = props;
-  const list = loansByPerson(s, who);
+  const list = loansByPerson(store.snapshot(), me);
   const active = list.filter((p) => p.due > 0.004);
   const done = list.filter((p) => p.due <= 0.004);
   const [open, setOpen] = useState<string | null>(null);
@@ -78,13 +73,13 @@ export function Loans(props: {
                     <span className="li-amt">{l.back ? '−' : ''}{eur(l.amount)}</span>
                   </>
                 );
-                return ro ? <div className="li" key={l.id}>{inner}</div> : (
+                return (
                   <button type="button" className="li" key={l.id} onClick={() => (l.back ? setToDelete(l) : props.onEdit(l))}>{inner}</button>
                 );
               })}
             </div>
-            {!ro && !settled && <button className="btn sm primary block" type="button" onClick={() => openBack(p)}><IconCheck />Noter un remboursement</button>}
-            {!ro && <button className="btn sm block" type="button" onClick={() => props.onLend(p.name)}><IconPlus />Nouveau prêt à {p.name}</button>}
+            {!settled && <button className="btn sm primary block" type="button" onClick={() => openBack(p)}><IconCheck />Noter un remboursement</button>}
+            <button className="btn sm block" type="button" onClick={() => props.onLend(p.name)}><IconPlus />Nouveau prêt à {p.name}</button>
           </div>
         )}
       </div>
@@ -97,20 +92,18 @@ export function Loans(props: {
         <h1 className="title-hand"><span className="hl">Prêts</span></h1>
         <div className="head-actions"><RefreshButton store={store} /></div>
       </header>
-      <Seg<MemberKey> items={[[me, 'Toi'], [other(me), s.members[other(me)].name]]} value={who} onChange={(m) => { setOpen(null); props.setViewing(m); }} label="Prêts de" />
       <SyncLine store={store} />
-      {ro && <p className="pill-note">Prêts de {s.members[who].name} · lecture seule</p>}
 
       {list.length === 0 ? (
         <section className="card">
           <h2>Aucun prêt</h2>
-          {!ro && <p className="muted">Touche + pour noter l'argent que tu as prêté ou avancé à quelqu'un. Entre vous deux, utilise plutôt l'onglet Commun.</p>}
+          <p className="muted">Touche + pour noter l'argent que tu as prêté ou avancé à quelqu'un. Entre vous deux, utilise plutôt l'onglet Commun.</p>
         </section>
       ) : (
         <section className="card" aria-label="Total à récupérer">
           <span className="label">À récupérer</span>
           <span className="big-num">{eur(loansTotal(active))}</span>
-          <span className="muted sm">{active.length ? `Auprès de ${active.length} personne${active.length > 1 ? 's' : ''}. ` : 'Tout est rendu. '}Ça ne compte pas dans le budget.</span>
+          <span className="muted sm">{active.length ? `Auprès de ${active.length} personne${active.length > 1 ? 's' : ''}. ` : 'Tout est rendu. '}Hors budget, visible par toi seule.</span>
         </section>
       )}
       {active.length > 0 && (
