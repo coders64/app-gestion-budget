@@ -72,6 +72,12 @@ _Avoid_: dette, balance, compte
 Le versement qui remet le solde à zéro (« on est quittes »).
 _Avoid_: règlement, virement
 
+### Prêts
+
+**Prêt**:
+De l'argent qu'une membre a prêté ou avancé à quelqu'un d'autre que sa sœur. Il ne compte pas dans le budget. Entre les deux sœurs, c'est le solde du commun qui sert.
+_Avoid_: créance, dette, « on te doit »
+
 ### Abonnements
 
 **Abonnement**:

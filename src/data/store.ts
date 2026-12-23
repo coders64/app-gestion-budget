@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { todayISO } from '../domain/dates';
 import { defaultRecords } from '../domain/defaults';
 import { dueAutoExpenses } from '../domain/subs';
-import type { AnyRecord, CategoryRec, ExpenseRec, MemberKey, MemberRec, PrefsRec, SettlementRec, Snapshot, SubscriptionRec } from '../domain/types';
+import type { AnyRecord, CategoryRec, ExpenseRec, LoanRec, MemberKey, MemberRec, PrefsRec, SettlementRec, Snapshot, SubscriptionRec } from '../domain/types';
 import { newId, newSecret } from './ids';
 import type { Invite } from './invite';
 import { applyServerResponse, type LocalData } from './merge';
@@ -154,6 +154,7 @@ export class Store {
     const expenses: ExpenseRec[] = [];
     const subscriptions: SubscriptionRec[] = [];
     const settlements: SettlementRec[] = [];
+    const loans: LoanRec[] = [];
     const envExpenses: ExpenseRec[] = [];
     const envSubs: SubscriptionRec[] = [];
     for (const r of live) {
@@ -163,8 +164,9 @@ export class Store {
       else if (r.type === 'expense') (r.envisage ? envExpenses : expenses).push(r);
       else if (r.type === 'subscription') (r.envisage ? envSubs : subscriptions).push(r);
       else if (r.type === 'settlement') settlements.push(r);
+      else if (r.type === 'loan') loans.push(r);
     }
-    this.snap = { members, prefs, categories, expenses, subscriptions, settlements, envExpenses, envSubs };
+    this.snap = { members, prefs, categories, expenses, subscriptions, settlements, loans, envExpenses, envSubs };
     return this.snap;
   }
 

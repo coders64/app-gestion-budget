@@ -249,7 +249,7 @@ try {
   await A.page.getByRole('button', { name: 'Retour' }).click();
 
   // Abonnement commun prélevé aujourd'hui, payé par Léa : la dépense s'ajoute toute seule.
-  await A.page.getByRole('button', { name: 'Abonnements', exact: true }).click();
+  await A.page.getByRole('button', { name: 'Abos', exact: true }).click();
   await add(A, 'Abonnement');
   await A.page.fill('#a-name', 'Netflix');
   await A.page.fill('#a-amount', '13,49');
@@ -312,7 +312,7 @@ try {
   const netflixRows = await A.page.locator('.li-title', { hasText: /^Netflix$/ }).count();
   ok(netflixRows === 1, `une seule dépense Netflix malgré les deux téléphones (${netflixRows})`);
 
-  await B.page.getByRole('button', { name: 'Abonnements', exact: true }).click();
+  await B.page.getByRole('button', { name: 'Abos', exact: true }).click();
   ok(((await text(B.page)).toLowerCase()).includes('6,74'), 'B : ses abonnements, sa part de Netflix 6,74');
   await B.page.getByRole('button', { name: 'Jess', exact: true }).click();
   await B.page.getByRole('button', { name: /Spotify/ }).click();
@@ -321,7 +321,7 @@ try {
   await B.page.getByRole('button', { name: 'Retour' }).click();
 
   // Jess résilie Spotify.
-  await A.page.getByRole('button', { name: 'Abonnements', exact: true }).click();
+  await A.page.getByRole('button', { name: 'Abos', exact: true }).click();
   await A.page.getByRole('button', { name: /Spotify/ }).click();
   await A.page.getByRole('button', { name: "J'ai résilié" }).click();
   await A.page.getByRole('button', { name: "Oui, j'ai résilié" }).click();
@@ -369,7 +369,7 @@ try {
   await A.page.getByRole('button', { name: /Baskets/ }).click();
   await A.page.waitForTimeout(2700);
   await shot(A.page, '16-envies');
-  await A.page.getByRole('button', { name: 'Abonnements', exact: true }).click();
+  await A.page.getByRole('button', { name: 'Abos', exact: true }).click();
   ok(!(await A.page.locator('.sub-card', { hasText: 'Deezer' }).count()), 'A : Deezer pas dans les vrais abonnements');
   await sync(A);
 
@@ -392,6 +392,45 @@ try {
   ok((await A.page.locator('.li', { hasText: 'Deezer' }).filter({ hasText: 'ajoutée toute seule' }).count()) === 1, 'A : Deezer pris, sa dépense du jour ajoutée toute seule');
   ok((await A.page.locator('.li', { hasText: 'Baskets' }).count()) === 1, 'A : Baskets achetées, dans les dernières dépenses');
   ok((await reste()) !== resteAvant, 'A : le reste du mois tient compte des achats faits');
+
+  // --- Prêts ---
+  const resteAvantPret = await reste();
+  for (const [who, amount, what] of [['Marie', '50', 'Concert'], ['Paul', '12,50', ''], ['marie', '20', 'Restaurant']]) {
+    await add(A, 'Prêt');
+    await A.page.fill('#l-person', who);
+    await A.page.fill('#l-amount', amount);
+    await A.page.fill('#l-label', what);
+    await A.page.getByRole('button', { name: 'Ajouter le prêt' }).click();
+  }
+  t = await text(A.page);
+  ok(t.includes('82,50') && t.includes('2 personnes') && t.includes('70,00'), 'A : prêts regroupés par personne (Marie 70, Paul 12,50)');
+  await A.page.getByRole('button', { name: /^Marie/ }).click();
+  await A.page.getByRole('button', { name: 'Noter un remboursement' }).click();
+  await A.page.fill('#l-back', '100');
+  await A.page.getByRole('button', { name: 'Noter le remboursement' }).click();
+  ok((await text(A.page)).includes("C'est plus que"), 'A : remboursement trop grand refusé');
+  await A.page.fill('#l-back', '30');
+  await A.page.getByRole('button', { name: 'Noter le remboursement' }).click();
+  t = (await text(A.page)).replace(/[\u00a0\u202f]/g, ' ');
+  ok(t.includes('30,00 € rendus sur 70,00 €') && t.includes('52,50'), 'A : Marie a rendu 30, il reste 40');
+  await A.page.getByRole('button', { name: /^Paul/ }).click();
+  await A.page.getByRole('button', { name: 'Noter un remboursement' }).click();
+  await A.page.getByRole('button', { name: 'Noter le remboursement' }).click();
+  ok((await text(A.page)).includes('tout est rendu'), 'A : Paul a tout rendu');
+  await A.page.getByRole('button', { name: /^Marie/ }).click();
+  await A.page.waitForTimeout(2700);
+  await shot(A.page, '20-prets');
+  await sync(A);
+  await sync(B);
+  await B.page.getByRole('button', { name: 'Prêts', exact: true }).click();
+  t = await text(B.page);
+  ok(t.includes('Marie') && t.includes('lecture seule') && (await B.page.locator('.fab').count()) === 0, 'B : voit les prêts de Jess en lecture seule');
+  await shot(B.page, '21-prets-sombre');
+  await A.page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await A.page.screenshot({ path: `${SHOTS}/22-menu.png` });
+  await A.page.getByRole('button', { name: 'Annuler' }).click();
+  await A.page.getByRole('button', { name: 'Budget', exact: true }).click();
+  ok((await reste()) === resteAvantPret, 'A : les prêts ne changent pas le reste du mois');
 
   // --- Nouvelle adresse de l'appli : Jess relie un téléphone vierge avec le code secret du script ---
   await sync(A); // sinon les achats faits à l'instant ne sont pas encore partis

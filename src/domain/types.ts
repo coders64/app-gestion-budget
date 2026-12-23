@@ -99,7 +99,21 @@ export interface SettlementRec extends BaseRecord {
   createdAt: number;
 }
 
-export type AnyRecord = MemberRec | PrefsRec | CategoryRec | ExpenseRec | SubscriptionRec | SettlementRec;
+/** De l'argent prêté à quelqu'un d'autre que la sœur, ou rendu par cette personne. Hors budget. */
+export interface LoanRec extends BaseRecord {
+  type: 'loan';
+  /** La membre qui a prêté l'argent. */
+  owner: MemberKey;
+  person: string;
+  amount: number;
+  label: string;
+  date: string;
+  /** Vrai si c'est la personne qui rend l'argent. */
+  back?: boolean;
+  createdAt: number;
+}
+
+export type AnyRecord = MemberRec | PrefsRec | CategoryRec | ExpenseRec | SubscriptionRec | SettlementRec | LoanRec;
 
 /** Les données vivantes (sans les enregistrements supprimés), prêtes pour les calculs. */
 export interface Snapshot {
@@ -111,6 +125,7 @@ export interface Snapshot {
   /** Les vrais abonnements, résiliés compris (sans les envisagés). */
   subscriptions: SubscriptionRec[];
   settlements: SettlementRec[];
+  loans: LoanRec[];
   /** Achats envisagés. */
   envExpenses: ExpenseRec[];
   /** Abonnements envisagés. */

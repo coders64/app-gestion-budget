@@ -5,7 +5,7 @@ import { askOnce, rescheduleAlerts } from './native/alerts';
 import { isNative } from './native/platform';
 import { checkApkUpdate, type RemoteVersion } from './native/update';
 import { todayISO } from './domain/dates';
-import type { ExpenseRec, MemberKey, SubscriptionRec } from './domain/types';
+import type { ExpenseRec, LoanRec, MemberKey, SubscriptionRec } from './domain/types';
 import { parseInvite } from './data/invite';
 import { useStore, type Store } from './data/store';
 import { Budget } from './screens/Budget';
@@ -14,17 +14,20 @@ import { Commun } from './screens/Commun';
 import { Envies } from './screens/Envies';
 import { ExpenseForm, type ExpenseKind } from './screens/ExpenseForm';
 import { Invite } from './screens/Invite';
+import { LoanForm } from './screens/LoanForm';
+import { Loans } from './screens/Loans';
 import { Settings } from './screens/Settings';
 import { Setup } from './screens/Setup';
 import { SimForm } from './screens/SimForm';
 import { SubscriptionForm } from './screens/SubscriptionForm';
 import { Subscriptions } from './screens/Subscriptions';
-import { IconBulb, IconCal, IconChart, IconPeople, IconPlus } from './ui/icons';
+import { IconBulb, IconCal, IconChart, IconCoins, IconPeople, IconPlus } from './ui/icons';
 import { Sheet, toast } from './ui/kit';
 
-type Tab = 'budget' | 'commun' | 'abos' | 'envies';
+type Tab = 'budget' | 'commun' | 'abos' | 'envies' | 'prets';
 type Sub =
   | { name: 'expense'; existing?: ExpenseRec; amount?: string; kind?: ExpenseKind; envie?: boolean }
+  | { name: 'loan'; existing?: LoanRec; person?: string }
   | { name: 'calc' }
   | { name: 'subscription'; existing?: SubscriptionRec; kind?: ExpenseKind }
   | { name: 'sim'; existing?: SubscriptionRec }
@@ -34,8 +37,9 @@ type Sub =
 const TABS: Array<[Tab, string, () => ReactElement]> = [
   ['budget', 'Budget', IconChart],
   ['commun', 'Commun', IconPeople],
-  ['abos', 'Abonnements', IconCal],
-  ['envies', 'Envies', IconBulb]
+  ['abos', 'Abos', IconCal],
+  ['envies', 'Envies', IconBulb],
+  ['prets', 'Prêts', IconCoins]
 ];
 
 const SYNC_EVERY_MS = 3 * 60 * 1000;
@@ -206,6 +210,9 @@ export function App() {
         {sub.name === 'sim' && (
           <SimForm existing={sub.existing} today={today} onDone={(saved) => { setSub(null); if (saved) { setViewing(me); setTab(saved === 'abo' ? 'abos' : 'envies'); } }} />
         )}
+        {sub.name === 'loan' && (
+          <LoanForm existing={sub.existing} person={sub.person} today={today} onDone={(saved) => { setSub(null); if (saved) { setViewing(me); setTab('prets'); } }} />
+        )}
         {sub.name === 'calc' && <Calculator onBack={() => setSub(null)} onAddExpense={(amount) => setSub({ name: 'expense', amount })} />}
         {sub.name === 'settings' && (
           <Settings systemDark={systemDark} today={today} apkUpdate={apkUpdate} onBack={() => setSub(null)} onInvite={() => setSub({ name: 'invite' })} />
@@ -259,6 +266,15 @@ export function App() {
           onSim={(x) => setSub({ name: 'sim', existing: x })}
         />
       )}
+      {tab === 'prets' && (
+        <Loans
+          viewing={who}
+          setViewing={setViewing}
+          today={today}
+          onLend={(person) => setSub({ name: 'loan', person })}
+          onEdit={(l) => setSub({ name: 'loan', existing: l })}
+        />
+      )}
       {canAdd && (
         <button className="fab" type="button" aria-label="Ajouter" onClick={() => setAdding(true)}><IconPlus /></button>
       )}
@@ -270,6 +286,9 @@ export function App() {
             </button>
             <button type="button" className="add-item" onClick={() => add({ name: 'subscription', kind: tab === 'commun' ? 'commun' : 'perso' })}>
               <IconCal /><span className="switch-text"><b>Abonnement</b><span className="muted sm">Prélevé régulièrement</span></span>
+            </button>
+            <button type="button" className="add-item" onClick={() => add({ name: 'loan' })}>
+              <IconCoins /><span className="switch-text"><b>Prêt</b><span className="muted sm">De l'argent qu'on te rendra</span></span>
             </button>
             <button type="button" className="add-item is-envie" onClick={() => add({ name: 'expense', envie: true })}>
               <IconBulb /><span className="switch-text"><b>Envie d'achat</b><span className="muted sm">Pas encore acheté</span></span>

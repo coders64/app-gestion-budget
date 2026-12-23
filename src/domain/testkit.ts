@@ -12,6 +12,7 @@ export function snapshotOf(records: AnyRecord[]): Snapshot {
     expenses: live.filter((r) => r.type === 'expense' && !r.envisage) as any,
     subscriptions: live.filter((r) => r.type === 'subscription' && !r.envisage) as any,
     settlements: live.filter((r) => r.type === 'settlement') as any,
+    loans: live.filter((r) => r.type === 'loan') as any,
     envExpenses: live.filter((r) => r.type === 'expense' && r.envisage) as any,
     envSubs: live.filter((r) => r.type === 'subscription' && r.envisage) as any
   };
